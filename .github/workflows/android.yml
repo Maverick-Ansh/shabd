@@ -1,0 +1,108 @@
+# Builds the Shabd Android app on GitHub's servers (no Android SDK needed locally).
+#  - every push to main: tests + an installable APK as a workflow artifact
+#  - a tag like v2.0.0: also a GitHub Release with the APK (sideload) and AAB (Play Store)
+# Release signing uses the SHABD_* secrets (see scripts/set-signing-secrets.sh).
+# Without them the APK is debug-signed: installable, but not for the Play Store.
+name: android
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+        with:
+          # the action's default ('tools') no longer exists in the SDK repository
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Install
+        run: npm ci
+
+      - name: Test (word data integrity)
+        run: npm test
+
+      - name: Bundle web app into Android project
+        run: npm run android:sync
+
+      - name: Version
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="$(node -p "require('./package.json').version")-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+          echo "code=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
+      - name: Decode signing key
+        id: key
+        env:
+          KS_B64: ${{ secrets.SHABD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/shabd.jks"
+            echo "path=$RUNNER_TEMP/shabd.jks" >> "$GITHUB_OUTPUT"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No SHABD_KEYSTORE_B64 secret: building a debug-signed APK only."
+          fi
+
+      - name: Build
+        working-directory: android
+        env:
+          SHABD_KEYSTORE: ${{ steps.key.outputs.path }}
+          SHABD_KEYSTORE_PASSWORD: ${{ secrets.SHABD_KEYSTORE_PASSWORD }}
+          SHABD_KEY_ALIAS: ${{ secrets.SHABD_KEY_ALIAS }}
+          SHABD_KEY_PASSWORD: ${{ secrets.SHABD_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ARGS="-PversionName=${{ steps.ver.outputs.name }} -PversionCode=${{ steps.ver.outputs.code }} --no-daemon --stacktrace"
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease bundleRelease $ARGS
+          else
+            ./gradlew assembleDebug $ARGS
+          fi
+
+      - name: Collect outputs
+        run: |
+          mkdir -p out
+          V="${{ steps.ver.outputs.name }}"
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "out/Shabd-$V.apk"
+            cp android/app/build/outputs/bundle/release/app-release.aab "out/Shabd-$V.aab"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "out/Shabd-$V-debug.apk"
+          fi
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shabd-android-${{ steps.ver.outputs.name }}
+          path: out/*
+
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* --title "Shabd $GITHUB_REF_NAME" --notes-file store/RELEASE_NOTES.md || gh release upload "$GITHUB_REF_NAME" out/* --clobber

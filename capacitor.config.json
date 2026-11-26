@@ -1,0 +1,23 @@
+{
+  "appId": "io.github.maverickansh.shabd",
+  "appName": "Shabd",
+  "webDir": "www",
+  "backgroundColor": "#0b1020",
+  "android": {
+    "backgroundColor": "#0b1020",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_shabd",
+      "iconColor": "#f2b84b"
+    }
+  }
+}
