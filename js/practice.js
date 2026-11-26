@@ -139,9 +139,9 @@ export async function playView(view, mode, src) {
       prompt = `<div class="small muted" style="text-align:center">What does this mean?</div><div class="prompt-w">${esc(e.w)}</div>`;
       opts = D.shuffle([r, ...distractors(r, 3, 'd')]).map((x) => ({ w: x.w, t: x.d }));
     } else if (mode === 'blank') {
-      const withForm = e.s.filter((s) => e.f.some((f) => new RegExp(`\\b${f}\\b`, 'i').test(s)));
+      const withForm = e.s.filter((s) => e.f.some((f) => s.toLowerCase().includes(f.toLowerCase())));
       sentence = withForm[(Math.random() * withForm.length) | 0] || e.s[0];
-      prompt = `<div class="small muted" style="margin-bottom:10px">Which word fits? (it may appear as another form, like -s or -ed)</div><div class="prompt-s">${blankOut(sentence, e.f)}</div>`;
+      prompt = `<div class="small muted" style="margin-bottom:10px">Which word or phrase fits? (it may appear in another form, like -s or -ed)</div><div class="prompt-s">${blankOut(sentence, e.f)}</div>`;
       opts = D.shuffle([r, ...distractors(r, 3, 'w')]).map((x) => ({ w: x.w, t: x.w, serif: true }));
     } else {
       prompt = `<div class="small muted" style="text-align:center">Which English word means</div><div class="prompt-h">${esc(e.h.join(' · '))}</div>`;

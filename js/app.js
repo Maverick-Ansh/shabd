@@ -5,6 +5,7 @@ import { S } from './store.js';
 import { $, $$, esc, ICON, wordRow, highlight, toast, openSheet, closeSheet, sheetOpen, empty } from './ui.js';
 import { speak, shareText, downloadFile, onBack, exitApp, isNative, setReminder } from './native.js';
 import { practiceView, playView } from './practice.js';
+import { feedView, SCENES } from './feed.js';
 
 const view = $('#view');
 const say = (text) => speak(text, { lang: S.settings.accent, rate: S.settings.rate });
@@ -12,11 +13,14 @@ let ctx = null; // {words, title, from} for prev/next on the word page
 
 // ---------------------------------------------------------------- shell
 function applyTheme() {
-  const t = S.settings.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  const sc = S.settings.scene || 'morning';
+  const t = sc === 'night' ? 'dark' : 'light';
+  document.documentElement.dataset.scene = sc;
   document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('shabd-theme', t); } catch {}
-  $('meta[name=theme-color]').content = t === 'light' ? '#f6f3ec' : '#0b1020';
+  try { localStorage.setItem('shabd-scene', sc); } catch {}
+  $('meta[name=theme-color]').content = t === 'light' ? '#f6efe4' : '#10141f';
 }
+window.applyTheme = applyTheme;
 function setTop(title = '', back = false, tab = '') {
   $('#topTitle').textContent = title;
   $('#brand').hidden = !!title;
@@ -33,13 +37,15 @@ let currentHash = '';
 async function route() {
   scrollMem.set(currentHash, scrollY);
   closeSheet();
+  document.body.classList.remove('feed-mode');
   currentHash = location.hash || '#/';
   const [path, query = ''] = currentHash.slice(1).split('?');
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
   const q = new URLSearchParams(query);
   const [a, b, c] = parts;
   try {
-    if (!a) await todayView();
+    if (!a) { setTop('', false, 'words'); feedView(view, { onLabel: labelSheet }); }
+    else if (a === 'me') await todayView();
     else if (a === 'explore') exploreView();
     else if (a === 'list') listView(b, q);
     else if (a === 'word') await wordView(b);
@@ -63,26 +69,26 @@ async function route() {
 // ---------------------------------------------------------------- daily words
 function dailyWords() {
   const d = St.today();
-  if (S.daily.day === d && S.daily.words.length) return S.daily.words;
-  const tracks = S.settings.tracks.length ? S.settings.tracks : ['business'];
-  const queues = tracks.map((id) => (D.list(id)?.words || []).filter((w) => St.status(w) === 'new' && !S.daily.words.includes(w)));
-  const pick = [];
-  for (let i = 0; pick.length < S.settings.goal && queues.some((qq) => qq.length); i++) {
-    const qq = queues[i % queues.length];
-    const w = qq.shift();
-    if (w && !pick.includes(w)) pick.push(w);
+  if (S.daily.day !== d) S.daily = { day: d, words: [], done: [] };
+  if (S.daily.words.length < S.settings.goal) {   // words swiped in the feed count; top up the rest
+    const tracks = S.settings.tracks.length ? S.settings.tracks : ['business'];
+    const queues = tracks.map((id) => (D.list(id)?.words || []).filter((w) => St.status(w) === 'new' && !S.daily.words.includes(w)));
+    for (let i = 0; S.daily.words.length < S.settings.goal && queues.some((q) => q.length); i++) {
+      const w = queues[i % queues.length].shift();
+      if (w && !S.daily.words.includes(w)) S.daily.words.push(w);
+    }
+    St.save();
   }
-  S.daily = { day: d, words: pick, done: [] };
-  St.save();
-  return pick;
+  return S.daily.words;
 }
+
 function wordOfDay() {
   const pool = (D.list('power')?.words || []).slice(0, 900);
   return pool[D.hash('wotd' + St.today()) % pool.length];
 }
 
 async function todayView() {
-  setTop('', false, 'today');
+  setTop('', false, 'me');
   const h = new Date().getHours();
   const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   const words = dailyWords();
@@ -122,7 +128,7 @@ async function todayView() {
 
 async function learnView(i) {
   const words = dailyWords();
-  if (!words.length) { location.hash = '#/'; return; }
+  if (!words.length) { location.hash = '#/me'; return; }
   i = Math.max(0, Math.min(i, words.length - 1));
   ctx = { words, title: 'Today', learn: true };
   await wordView(words[i], { learnIndex: i });
@@ -133,7 +139,7 @@ function exploreView() {
   setTop('', false, 'explore');
   const ls = D.lists();
   view.innerHTML = `
-    <a class="search" href="#/search">${ICON.search}<span class="muted">Search ${D.allWords().length.toLocaleString()} words, or a Hindi meaning</span></a>
+    <a class="search" href="#/search">${ICON.search}<span class="muted">Search ${D.allWords().length.toLocaleString()} words and phrases, or Hindi</span></a>
     <div class="section-title"><h2>Word lists</h2></div>
     <div class="lists">${ls.map((l) => {
       const n = l.words.length, k = l.words.filter((w) => St.status(w) !== 'new').length;
@@ -195,7 +201,7 @@ async function wordView(w, { learnIndex = -1 } = {}) {
   if (!e) { view.innerHTML = empty('search', 'Word not found', esc(w)); setTop('', true); return; }
   const inCtx = ctx && ctx.words.includes(w) ? ctx : null;
   const learn = learnIndex >= 0;
-  setTop(learn ? `Today · ${learnIndex + 1} of ${ctx.words.length}` : (inCtx ? inCtx.title : ''), true, learn ? 'today' : '');
+  setTop(learn ? `Today · ${learnIndex + 1} of ${ctx.words.length}` : (inCtx ? inCtx.title : ''), true, learn ? 'me' : '');
   if (learn) {
     St.markSeen(w);
     if (!S.daily.done.includes(w)) { S.daily.done.push(w); St.touch(); }
@@ -207,7 +213,7 @@ async function wordView(w, { learnIndex = -1 } = {}) {
   const href = (x, i) => (learn ? `#/learn/${i}` : `#/word/${encodeURIComponent(x)}`);
   view.innerHTML = `
     <div class="whead">
-      <div class="row"><div class="w grow">${esc(e.w)}</div>
+      <div class="row"><div class="w grow${e.w.includes(' ') ? ' phrase' : ''}">${esc(e.w)}</div>
         <button class="icon-btn" id="say" aria-label="Pronounce" style="background:var(--accent-soft);color:var(--accent);width:48px;height:48px;border-radius:15px">${ICON.speaker}</button></div>
       <div class="poses">${e.ipa ? `<span class="ipa">${esc(e.ipa)}</span>` : ''}${e.p.map((p) => `<span class="pos">${esc(p)}</span>`).join('<span class="muted">·</span>')}</div>
       ${e.h.length ? `<div class="hindi"><span class="tag">हिंदी</span>${e.h.map((x) => `<span class="hw">${esc(x)}</span>`).join('')}</div>` : ''}
@@ -222,7 +228,7 @@ async function wordView(w, { learnIndex = -1 } = {}) {
     <div class="card">${e.d.map((d, i) => `<div class="sense"><div class="n">${i + 1}</div><div class="grow"><div class="pos">${esc(d.p)}</div><div class="t">${esc(d.t)}</div>${d.x ? `<div class="x">“${esc(d.x)}”</div>` : ''}</div></div>`).join('')}</div>
     <div class="section-title"><h2>How it’s used · ${e.s.length} real sentences</h2></div>
     <div class="card">${e.s.map((s, i) => `<div class="sent"><p>${highlight(s, e.f)}</p><button class="say" data-i="${i}" aria-label="Listen">${ICON.speaker}</button></div>`).join('')}
-      <div class="src-note">Sentences from the Tatoeba project and the Leipzig news corpus.</div></div>
+      <div class="src-note">Real sentences from the Tatoeba project and the Leipzig news corpus.</div></div>
     <div class="section-title"><h2>Your sentence</h2><span class="small muted" id="noteSaved"></span></div>
     <textarea class="field note" id="note" rows="3" placeholder="Write your own sentence with “${esc(e.w)}”. Using a word is how you own it.">${esc(S.notes[w] || '')}</textarea>
     ${e.syn.length ? `<div class="section-title"><h2>Similar words</h2></div><div class="chips">${e.syn.map(link).join('')}</div>` : ''}
@@ -356,7 +362,7 @@ function settingsView() {
   const opt = (v, cur, t) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`;
   view.innerHTML = `
     <div class="card settings">
-      <div class="row"><div class="grow"><b>Theme</b></div><select id="theme">${opt('', st.theme, 'System')}${opt('dark', st.theme, 'Dark')}${opt('light', st.theme, 'Light')}</select></div>
+      <div class="row"><div class="grow"><b>Background</b></div><select id="theme">${SCENES.map(([id, t]) => opt(id, st.scene || 'morning', t)).join('')}</select></div>
       <div class="row"><div class="grow"><b>New words per day</b><div class="small muted">Takes effect tomorrow, or now if you reset today.</div></div><select id="goal">${[3, 5, 8, 10, 15, 20].map((n) => opt(n, st.goal, n)).join('')}</select></div>
       <div class="row"><div class="grow"><b>Voice</b></div><select id="accent">${opt('en-US', st.accent, 'American')}${opt('en-GB', st.accent, 'British')}${opt('en-IN', st.accent, 'Indian')}</select></div>
       ${isNative() ? `<div class="row"><div class="grow"><b>Daily reminder</b><div class="small muted">${st.reminder ? 'Every day at ' + st.reminder : 'Off'}</div></div><input type="time" id="rem" value="${esc(st.reminder)}" class="field" style="width:auto;height:40px">${st.reminder ? '<button class="btn sm" id="remOff">Off</button>' : ''}</div>` : ''}
@@ -379,11 +385,12 @@ function settingsView() {
         <li><b>Similar words and opposites</b>: Princeton WordNet 3.0</li>
         <li><b>Example sentences</b>: Tatoeba (tatoeba.org, CC BY 2.0 FR) and the Leipzig Corpora Collection, English news 2023</li>
         <li><b>Hindi meanings</b>: English-Hindi Dictionary by bdrillard (GitHub)</li>
-        <li><b>Word forms</b>: ECDICT by skywind3000 (MIT)</li></ul>
+        <li><b>Word forms</b>: ECDICT by skywind3000 (MIT)</li>
+        <li><b>Font</b>: Cormorant Garamond (SIL Open Font License)</li></ul>
       <p class="small">Sentences are picked automatically from real text, so now and then one may use a different sense of the word.</p>
     </div>`;
   const set = (k, v) => { st[k] = v; St.save(); };
-  $('#theme').onchange = (ev) => { set('theme', ev.target.value); applyTheme(); };
+  $('#theme').onchange = (ev) => { set('scene', ev.target.value); applyTheme(); };
   $('#goal').onchange = (ev) => set('goal', +ev.target.value);
   $('#accent').onchange = (ev) => { set('accent', ev.target.value); say('Hello, this is how words will sound.'); };
   $('#rate').onchange = (ev) => { set('rate', +ev.target.value); say('Hello, this is how words will sound.'); };
@@ -404,7 +411,7 @@ function settingsView() {
   };
   if ($('#rem')) $('#rem').onchange = (ev) => remind(ev.target.value);
   if ($('#remOff')) $('#remOff').onclick = () => remind('');
-  $('#redo').onclick = () => { S.daily = { day: '', words: [], done: [] }; St.save(); toast('Today’s words rebuilt'); location.hash = '#/'; };
+  $('#redo').onclick = () => { S.daily = { day: '', words: [], done: [] }; St.save(); toast('Today’s words rebuilt'); location.hash = '#/me'; };
   $('#exp').onclick = async () => {
     const text = St.exportJSON();
     const name = `shabd-backup-${St.today()}.json`;
@@ -432,8 +439,7 @@ addEventListener('hashchange', route);
 (async () => {
   await St.load();
   applyTheme();
-  matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', applyTheme);
-  await D.loadIndex();
+    await D.loadIndex();
   await route();
   if ('serviceWorker' in navigator && !isNative() && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

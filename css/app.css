@@ -291,3 +291,5 @@ mark { background: none; color: var(--accent); font-weight: 700; }
 .field.note { height: auto; min-height: 84px; padding: 12px 14px; resize: vertical; line-height: 1.5; font-family: var(--serif); font-size: 16.5px; }
 .ipa { color: var(--muted); font-size: 15px; margin-right: 4px; font-family: 'Segoe UI', 'Noto Sans', 'DejaVu Sans', sans-serif; }
 .whead .poses { align-items: baseline; flex-wrap: wrap; }
+.whead .w.phrase { font-size: 34px; }
+.wotd .w, .qcard .prompt-w { word-break: break-word; }

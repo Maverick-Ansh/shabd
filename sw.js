@@ -1,6 +1,6 @@
 // Offline cache for the web version. Bump VERSION whenever app files or data change.
-const VERSION = 'shabd-1.0.0';
-const CORE = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/data.js', 'js/store.js', 'js/ui.js', 'js/native.js', 'js/practice.js',
+const VERSION = 'shabd-1.0.0-b2';
+const CORE = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/data.js', 'js/store.js', 'js/ui.js', 'js/native.js', 'js/practice.js', 'js/feed.js', 'css/scene.css', 'css/plant.svg', 'css/vine.svg', 'fonts/cormorant-500.woff2', 'fonts/cormorant-600.woff2', 'fonts/cormorant-500-italic.woff2',
   'data/index.json', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

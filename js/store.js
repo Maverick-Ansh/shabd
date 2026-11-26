@@ -13,7 +13,7 @@ const blank = () => ({
   streak: { last: '', count: 0, best: 0 },
   history: {},        // 'YYYY-MM-DD' -> actions that day
   notes: {},          // word -> the learner's own sentence
-  settings: { goal: 5, tracks: ['business', 'workplace', 'power'], rate: 0.95, accent: 'en-US', theme: '', reminder: '' },
+  settings: { goal: 5, tracks: ['business', 'workplace', 'power', 'phrases'], rate: 0.95, accent: 'en-US', theme: '', reminder: '', scene: 'morning', feed: 'foryou' },
 });
 
 export let S = blank();

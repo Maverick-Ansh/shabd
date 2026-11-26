@@ -1,7 +1,9 @@
 # Shabd · शब्द
 
-A phone app for building professional English vocabulary for corporate life:
-business and workplace words, sharp "power words", and the vocabulary of reports and analysis.
+A calm phone app for building professional English for corporate life: business and workplace words,
+sharp "power words", the vocabulary of reports and analysis, and the **spoken phrases and phrasal verbs**
+people actually use. The home screen is a full-screen **swipe feed**: one word per screen on a soft,
+sunlit background (five scenes, including a night one); swipe up for the next, double-tap to save.
 
 Every word comes with:
 - its **meaning** (up to 3 senses with part of speech, picked by how the word is really used today) and IPA pronunciation
@@ -32,7 +34,9 @@ Nothing in the word data is hand-written. `scripts/build_data.py` assembles it f
 | Synonyms, opposites, fallback meanings | Princeton WordNet 3.0 | WordNet license |
 | Example sentences | Tatoeba (CC BY 2.0 FR) + Leipzig Corpora Collection, eng_news_2023_1M | see sites |
 | Hindi meanings | bdrillard/english-hindi-dictionary | as published |
+| Spoken Phrases, Phrasal Verbs | Wiktionary categories (English idioms / phrases / phrasal verbs), ranked by frequency in the same 3M sentences | CC BY-SA 4.0 |
 | Word forms (-s, -ed, -ing) | ECDICT lemma map, skywind3000 | MIT |
+| Font | Cormorant Garamond (via Fontsource) | OFL 1.1 |
 
 Cleaned BSL/TSL/NAWL/CEFR copies come from xqdd/highlight-new-words.
 Sentences are chosen automatically (length, no names or numbers, business context preferred, no near-duplicates),
@@ -45,6 +49,7 @@ so occasionally a sentence uses another sense of the word.
 python -I scripts/build_data.py <raw_dir> data                 # lists + sentences + Hindi
 python -I scripts/fetch_wiktionary.py data/index.json <raw_dir>/kaikki
 python -I scripts/rank_senses.py <raw_dir>/kaikki data          # modern meanings + IPA (pip install sentence-transformers)
+python -I scripts/build_phrases.py <raw_dir> data               # spoken phrases + phrasal verbs
 npm test                                                         # data integrity
 
 # 2. Android (CI does this on every push; tag vX.Y.Z for a GitHub Release with the APK)

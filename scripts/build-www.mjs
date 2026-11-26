@@ -5,7 +5,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace
 const out = path.join(root, 'www');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out);
-for (const item of ['index.html', 'privacy.html', 'manifest.webmanifest', 'css', 'js', 'icons', 'data']) {
+for (const item of ['index.html', 'privacy.html', 'manifest.webmanifest', 'css', 'js', 'icons', 'data', 'fonts']) {
   const src = path.join(root, item);
   if (fs.existsSync(src)) fs.cpSync(src, path.join(out, item), { recursive: true });
 }

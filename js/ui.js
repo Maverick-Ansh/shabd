@@ -11,6 +11,11 @@ export const ICON = {
   bolt: '<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
   chart: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5h.01"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.4 3.9 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.1 0 5.3 2.9 4.2 6.2C19.5 15.4 12 20 12 20z"/></svg>',
+  palette: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.2 0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/></svg>',
   speaker: '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
   bookmark: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
   tag: '<svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
@@ -36,23 +41,30 @@ export function wordRow(r, { note = '' } = {}) {
   return `<a class="wrow" href="#/word/${encodeURIComponent(r.w)}">
     <span class="dot ${st}" title="${st}"></span>
     <div class="grow"><div class="wt">${esc(r.w)}${isSaved(r.w) ? ' <span class="mark small">★</span>' : ''}</div>
-    <div class="wd">${note ? esc(note) + ' · ' : ''}<span class="pos">${esc(r.p.slice(0, 3))}.</span> ${esc(r.d)}</div></div>
+    <div class="wd">${note ? esc(note) + ' · ' : ''}<span class="pos">${esc(r.p === 'phrasal verb' ? 'phr. v' : r.p.slice(0, 3))}.</span> ${esc(r.d)}</div></div>
     ${r.h ? `<div class="wh">${esc(r.h)}</div>` : ''}
   </a>`;
 }
 
-// highlight every inflected form of the word inside an (escaped) sentence
+// match any form of a word or phrase ("leverage", "leveraged", "touched base") as whole words
+function formRegex(forms) {
+  const alts = [...new Set(forms)].sort((a, b) => b.length - a.length)
+    .map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+  return new RegExp(`(?<![A-Za-z'])(?:${alts.join('|')})(?![A-Za-z])`, 'gi');
+}
+// highlight every form of the word inside a sentence (matches on raw text, escapes the pieces)
 export function highlight(sentence, forms) {
-  const set = new Set(forms.map((f) => f.toLowerCase()));
-  return esc(sentence).replace(/(?<![&#\w])([A-Za-z]+)/g, (m) => (set.has(m.toLowerCase()) ? `<mark>${m}</mark>` : m));
+  let out = '', last = 0;
+  for (const m of sentence.matchAll(formRegex(forms))) {
+    out += esc(sentence.slice(last, m.index)) + `<mark>${esc(m[0])}</mark>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(sentence.slice(last));
 }
 export function blankOut(sentence, forms) {
-  const set = new Set(forms.map((f) => f.toLowerCase()));
-  let done = false;
-  return esc(sentence).replace(/(?<![&#\w])([A-Za-z]+)/g, (m) => {
-    if (!done && set.has(m.toLowerCase())) { done = true; return '<span class="blank">&nbsp;</span>'; }
-    return m;
-  });
+  const m = formRegex(forms).exec(sentence);
+  if (!m) return esc(sentence);
+  return esc(sentence.slice(0, m.index)) + '<span class="blank">&nbsp;</span>' + esc(sentence.slice(m.index + m[0].length));
 }
 
 let toastTimer = 0;
