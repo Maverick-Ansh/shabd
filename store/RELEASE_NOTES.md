@@ -1,9 +1,11 @@
-Shabd: professional English vocabulary for your phone.
+Shabd: calm, professional English for your phone.
 
-- Business, Workplace, Power Words, Reports & Analysis and Essential 1000 lists (from published, corpus-based word lists)
-- Every word: meaning, 5-6 real example sentences, Hindi meaning, similar words and opposites
-- Save words, organise them with your own labels
-- Daily new words, word of the day, streaks
-- Practice: flashcards with spaced repetition, meaning quiz, fill-the-blank with real sentences, Hindi to English
+- Swipe feed: one word per screen with IPA, meaning, Hindi and a real sentence. Swipe up for the next, double-tap to save.
+- 3,860 words: Business, Workplace, Power Words, Reports & Analysis, Essential 1000
+- 324 spoken phrases and 245 phrasal verbs that people really use
+- Every entry: modern meaning, 5-6 real example sentences, short Hindi meaning, pronunciation
+- Save words, organise them with your own labels, write your own sentence for each word
+- Practice: flashcards with spaced repetition, meaning quiz, fill-the-blank, Hindi to English
+- Five soothing backgrounds, daily goal, streaks and a daily reminder
 
 Install: download the APK below on your Android phone and open it (allow "install unknown apps" for your browser or Files app).
